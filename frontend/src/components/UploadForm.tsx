@@ -1,4 +1,6 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
+import { loadSettings, saveSettings } from "../types/settings";
+import { SettingsPanel } from "./SettingsPanel";
 
 interface Props {
   disabled: boolean;
@@ -14,6 +16,9 @@ export function UploadForm({ disabled, onSubmit }: Props) {
   const [rosterWorkbook, setRosterWorkbook] = useState<File | null>(null);
   const [password, setPassword] = useState("");
   const [validationError, setValidationError] = useState("");
+  const [settings, setSettings] = useState(loadSettings);
+
+  useEffect(() => saveSettings(settings), [settings]);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -29,11 +34,16 @@ export function UploadForm({ disabled, onSubmit }: Props) {
       setValidationError("Enter the GLF workbook password.");
       return;
     }
+    if (settings.enabledAssessmentTypes.length === 0) {
+      setValidationError("Select at least one assessment to allocate in the scheduler rules.");
+      return;
+    }
     setValidationError("");
     const formData = new FormData();
     formData.append("glf_workbook", glfWorkbook as File);
     formData.append("roster_workbook", rosterWorkbook as File);
     formData.append("glf_password", password);
+    formData.append("settings", JSON.stringify(settings));
     await onSubmit(formData);
   }
 
@@ -56,6 +66,7 @@ export function UploadForm({ disabled, onSubmit }: Props) {
           onChange={(event) => setPassword(event.target.value)}
         />
       </label>
+      <SettingsPanel settings={settings} disabled={disabled} onChange={setSettings} />
       {validationError && <div className="form-error">{validationError}</div>}
       <button type="submit" disabled={disabled}>
         {disabled ? "Generating..." : "Generate Allocation"}

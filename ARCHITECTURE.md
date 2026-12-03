@@ -163,6 +163,9 @@ Fields:
 | `glf_workbook` | file | Yes |
 | `roster_workbook` | file | Yes |
 | `glf_password` | string | Yes |
+| `settings` | JSON string | No |
+
+`settings` carries the user-adjustable scheduler rules, parsed by `services/settings.py` into a `SchedulerSettings` dataclass (see PRD section 6.1).
 
 Response:
 
@@ -322,7 +325,8 @@ This module is the core business logic layer.
 Responsibilities:
 
 - Hold the capacity rules (`can_accept`, `ASSESSMENT_GROUPS`, `FULL_DAY_LIMIT`, `HALF_DAY_LIMIT`, `MINICEX_LIMIT`).
-- `solve_day(tasks, availability_type)` chooses assessors for every assessment on one date at once and returns `{task key: assessor}`; tasks left out are moved to a later date by `allocation_service`.
+- Capacity and behaviour rules come from `SchedulerSettings` (`models/allocation.py`); `can_accept` and `solve_day` take it as an argument and default to the standard rules.
+- `solve_day(tasks, availability_type, settings=...)` chooses assessors for every assessment on one date at once and returns `{task key: assessor}`; tasks left out are moved to a later date by `allocation_service`.
 
 ### 5.5 `workbook_writer.py`
 
@@ -409,6 +413,10 @@ Normalization rules:
 ## 6. Frontend Architecture
 
 ### 6.1 Main Components
+
+#### `SettingsPanel.tsx`
+
+Collapsible "Scheduler rules" panel (limits, behaviour toggles, assessment types, reset). State and defaults live in `types/settings.ts`, which also persists them to `localStorage`. `UploadForm.tsx` sends them as the `settings` JSON field.
 
 #### `UploadForm.tsx`
 

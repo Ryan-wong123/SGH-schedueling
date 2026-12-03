@@ -12,6 +12,7 @@ from app.services.allocation_service import allocate_assessments, sort_records_f
 from app.services.excel_reader import load_glf_workbook_from_bytes, load_roster_workbook_from_bytes
 from app.services.glf_parser import parse_glf_progress
 from app.services.roster_parser import parse_roster
+from app.services.settings import parse_settings
 from app.services.workbook_writer import (
     add_generated_allocation_sheet,
     create_preview_allocation_workbook,
@@ -58,12 +59,14 @@ async def generate_allocation(
     glf_workbook: UploadFile = File(...),
     roster_workbook: UploadFile = File(...),
     glf_password: str = Form(...),
+    settings: Optional[str] = Form(None),
 ):
     try:
         _validate_xlsx(glf_workbook, "GLF workbook")
         _validate_xlsx(roster_workbook, "Roster workbook")
         if not glf_password or not glf_password.strip():
             raise AppError("GLF workbook password is required.")
+        scheduler_settings = parse_settings(settings)
 
         glf_bytes = await glf_workbook.read()
         roster_bytes = await roster_workbook.read()
@@ -71,7 +74,7 @@ async def generate_allocation(
         roster = load_roster_workbook_from_bytes(roster_bytes)
         needs = parse_glf_progress(glf)
         roster_data = parse_roster(roster)
-        records = allocate_assessments(needs, roster_data)
+        records = allocate_assessments(needs, roster_data, scheduler_settings)
         add_generated_allocation_sheet(glf, records)
         output_bytes = save_workbook_to_bytes(glf)
         records = sort_records_for_preview(records)

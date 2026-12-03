@@ -7,6 +7,7 @@ from typing import DefaultDict, Dict, List, Optional, Set, Tuple
 
 from app.models.allocation import (
     AllocationRecord,
+    AllocationStatus,
     AssessmentType,
     GlfAvailabilityType,
     GlfAssessmentNeed,
@@ -14,6 +15,7 @@ from app.models.allocation import (
     REPEAT_AVOIDANCE_ASSESSMENTS,
     RosterData,
     RosterEntry,
+    SchedulerSettings,
 )
 from app.services.day_assignment import ASSESSMENT_GROUPS, DayTask, solve_day
 from app.services.roster_parser import find_roster_entries, is_listed_in_roster
@@ -105,7 +107,9 @@ def _availability_type_for_assessor(roster: RosterData, date_text: str, assessor
     return roster.assessor_availability_type_by_date.get(date_text, {}).get(normalize_name(assessor_name), "")
 
 
-def _skipped_record(need: GlfAssessmentNeed) -> AllocationRecord:
+def _skipped_record(
+    need: GlfAssessmentNeed, status: Optional[AllocationStatus] = None, reason: str = ""
+) -> AllocationRecord:
     return AllocationRecord(
         date="",
         assessee_name=need.assessee_name,
@@ -114,8 +118,8 @@ def _skipped_record(need: GlfAssessmentNeed) -> AllocationRecord:
         assessee_location="",
         assigned_assessor="",
         assessor_glf_availability_date="",
-        status=need.status or "Skipped - Not Applicable",
-        reason=need.reason,
+        status=status or need.status or "Skipped - Not Applicable",
+        reason=reason or need.reason,
         original_glf_cell_reference=need.original_glf_cell_reference,
         existing_allocation_history=need.existing_allocation_history,
     )
@@ -163,7 +167,11 @@ def _repeat_assessors(need: GlfAssessmentNeed, eligible: Tuple[str, ...]) -> fro
     return frozenset(name for name in eligible if _existing_matches_assessor(need.existing_assessors_for_row, name))
 
 
-def allocate_assessments(needs: List[GlfAssessmentNeed], roster: RosterData) -> List[AllocationRecord]:
+def allocate_assessments(
+    needs: List[GlfAssessmentNeed],
+    roster: RosterData,
+    settings: SchedulerSettings = SchedulerSettings(),
+) -> List[AllocationRecord]:
     """Allocate assessors in two steps.
 
     1. Each assessment starts on its earliest roster day that has an eligible assessor.
@@ -192,6 +200,11 @@ def allocate_assessments(needs: List[GlfAssessmentNeed], roster: RosterData) -> 
     for index, need in enumerate(needs):
         if not need.needs_allocation:
             records[index] = _skipped_record(need)
+            continue
+        if need.assessment_type not in settings.enabled_assessment_types:
+            records[index] = _skipped_record(
+                need, "Skipped - Not Applicable", "Assessment type turned off in scheduler settings."
+            )
             continue
 
         roster_entries = sorted(find_roster_entries(roster, need.assessee_name), key=lambda entry: _date_sort_key(entry.date))
@@ -235,7 +248,11 @@ def allocate_assessments(needs: List[GlfAssessmentNeed], roster: RosterData) -> 
                 key=index,
                 assessment_type=needs[index].assessment_type,
                 eligible=options_by_need[index][0][1],
-                repeat_assessors=_repeat_assessors(needs[index], options_by_need[index][0][1]),
+                repeat_assessors=(
+                    _repeat_assessors(needs[index], options_by_need[index][0][1])
+                    if settings.avoid_past_assessors
+                    else frozenset()
+                ),
                 has_later_day=len(options_by_need[index]) > 1,
             )
             for index in indexes
@@ -243,6 +260,7 @@ def allocate_assessments(needs: List[GlfAssessmentNeed], roster: RosterData) -> 
         assignment = solve_day(
             tasks,
             lambda name: _availability_type_for_assessor(roster, date_text, name),
+            settings=settings,
         )
 
         for task in tasks:

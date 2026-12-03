@@ -389,6 +389,22 @@ Invalid examples:
 
 ---
 
+### 6.1 User-Adjustable Scheduler Rules
+
+The upload form has a collapsible **Scheduler rules** panel. The values are sent as the `settings` JSON field and are remembered in the browser (`localStorage`); a **Reset to defaults** button restores the standard rules. Defaults reproduce the rules above.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `fullDayLimit` | 4 | Max assessments per full-day assessor per day (1-20) |
+| `halfDayLimit` | 2 | Max assessments per half-day assessor per day (1-20) |
+| `minicexLimit` | 2 | Max MiniCeX per assessor per day (1-20) |
+| `halfDayNoMixing` | true | Half-day assessors may not mix MiniCeX/Med Recon with Rx Check/Dispensing on one day |
+| `avoidPastAssessors` | true | Avoid assessors already used for the same assessee (Requirement 16); when off, no repeat reason is produced |
+| `minimizeAssessors` | true | Use the fewest assessors per day; when off, that tie-break is not applied |
+| `enabledAssessmentTypes` | all four | Assessment types to allocate; disabled types are returned as `Skipped - Not Applicable` and never written |
+
+At least one assessment type must be enabled.
+
 ## 7. Round-Robin Allocation Rule
 
 Assessors are chosen in two steps so that each day uses as few assessors as possible.
@@ -669,6 +685,8 @@ Fields:
 - GLF Workbook Password input
 - Generate Allocation button
 
+- Collapsible "Scheduler rules" panel (see section 6.1)
+
 Validation:
 
 - Both files must be uploaded.
@@ -781,6 +799,9 @@ Fields:
 | glf_workbook | file | Yes |
 | roster_workbook | file | Yes |
 | glf_password | string | Yes |
+| settings | JSON string | No |
+
+`settings` is the optional scheduler rule configuration (section 6.1). Missing keys keep their defaults; invalid values return a clear 400 error.
 
 Response:
 

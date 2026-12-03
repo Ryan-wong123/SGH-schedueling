@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Callable, Dict, FrozenSet, List, Optional, Set, Tuple
 
-from app.models.allocation import AssessmentType, GlfAvailabilityType
+from app.models.allocation import AssessmentType, GlfAvailabilityType, SchedulerSettings
 
 # On a Half day GLF an assessor's day is either MiniCeX/Med Recon or Rx Check/Dispensing,
 # never both. Full day GLF assessors may mix the groups.
@@ -46,17 +46,30 @@ class DayTask:
     has_later_day: bool = False
 
 
+DEFAULT_SETTINGS = SchedulerSettings(
+    full_day_limit=FULL_DAY_LIMIT,
+    half_day_limit=HALF_DAY_LIMIT,
+    minicex_limit=MINICEX_LIMIT,
+)
+
+
 def can_accept(
     load: AssessorLoad,
     assessment_type: AssessmentType,
     availability_type: GlfAvailabilityType = "Full day GLF",
+    settings: SchedulerSettings = DEFAULT_SETTINGS,
 ) -> bool:
     half_day = availability_type == "Half day GLF"
-    if load.total >= (HALF_DAY_LIMIT if half_day else FULL_DAY_LIMIT):
+    if load.total >= (settings.half_day_limit if half_day else settings.full_day_limit):
         return False
-    if assessment_type == "MiniCeX" and load.minicex >= MINICEX_LIMIT:
+    if assessment_type == "MiniCeX" and load.minicex >= settings.minicex_limit:
         return False
-    if half_day and load.groups and ASSESSMENT_GROUPS[assessment_type] not in load.groups:
+    if (
+        half_day
+        and settings.half_day_no_mixing
+        and load.groups
+        and ASSESSMENT_GROUPS[assessment_type] not in load.groups
+    ):
         return False
     return True
 
@@ -71,8 +84,13 @@ def solve_day(
     tasks: List[DayTask],
     availability_type: Callable[[str], GlfAvailabilityType],
     node_limit: int = DEFAULT_NODE_LIMIT,
+    settings: SchedulerSettings = DEFAULT_SETTINGS,
 ) -> Dict[int, str]:
-    """Return {task key: assessor} for the best arrangement; unassigned tasks are omitted."""
+    """Return {task key: assessor} for the best arrangement; unassigned tasks are omitted.
+
+    Turning off `avoid_past_assessors` or `minimize_assessors` stops that score term from
+    counting, so the arrangement is then chosen on the remaining priorities.
+    """
     if not tasks:
         return {}
     # Most constrained assessments first so dead ends are found early.
@@ -90,6 +108,8 @@ def solve_day(
                     repeats.add(index)
         eligible_from.append({name: (frozenset(u), frozenset(r)) for name, (u, r) in signature.items()})
 
+    count_repeats = settings.avoid_past_assessors
+    count_used = settings.minimize_assessors
     loads: Dict[str, AssessorLoad] = {}
     choice: List[Optional[str]] = [None] * count
     best: Dict[str, object] = {"score": None, "choice": None}
@@ -112,10 +132,18 @@ def solve_day(
         options = [
             name
             for name in task.eligible
-            if can_accept(loads.setdefault(name, AssessorLoad()), task.assessment_type, availability_type(name))
+            if can_accept(
+                loads.setdefault(name, AssessorLoad()), task.assessment_type, availability_type(name), settings
+            )
         ]
         # Try assessors already working today first, then non-repeats, then by name.
-        options.sort(key=lambda name: (loads[name].total == 0, name in task.repeat_assessors, name.casefold()))
+        options.sort(
+            key=lambda name: (
+                loads[name].total == 0,
+                count_repeats and name in task.repeat_assessors,
+                name.casefold(),
+            )
+        )
 
         tried_new_signatures: Set[Tuple[GlfAvailabilityType, FrozenSet[int], FrozenSet[int]]] = set()
         for name in options:
@@ -142,8 +170,8 @@ def solve_day(
                 index + 1,
                 assigned + 1,
                 stranded,
-                repeats + (1 if name in task.repeat_assessors else 0),
-                used + (1 if is_new else 0),
+                repeats + (1 if count_repeats and name in task.repeat_assessors else 0),
+                used + (1 if count_used and is_new else 0),
                 mixed + (1 if newly_mixed else 0),
             )
             choice[index] = None

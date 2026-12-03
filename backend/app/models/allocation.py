@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Literal, Optional, Tuple
+from typing import Dict, FrozenSet, List, Literal, Optional, Tuple
 
 AssessmentType = Literal["Rx Check", "Dispensing", "Med Recon", "MiniCeX"]
 LocationType = Literal["Ward", "OPS", "Unknown"]
@@ -17,6 +17,19 @@ AllocationStatus = Literal[
 
 ASSESSMENT_TYPES: Tuple[AssessmentType, ...] = ("Rx Check", "Dispensing", "Med Recon", "MiniCeX")
 REPEAT_AVOIDANCE_ASSESSMENTS = set(ASSESSMENT_TYPES)
+
+
+@dataclass(frozen=True)
+class SchedulerSettings:
+    """User-tweakable scheduling rules. Defaults reproduce the standard rules."""
+
+    full_day_limit: int = 4
+    half_day_limit: int = 2
+    minicex_limit: int = 2
+    half_day_no_mixing: bool = True
+    avoid_past_assessors: bool = True
+    minimize_assessors: bool = True
+    enabled_assessment_types: FrozenSet[str] = frozenset(ASSESSMENT_TYPES)
 
 
 @dataclass(frozen=True)
