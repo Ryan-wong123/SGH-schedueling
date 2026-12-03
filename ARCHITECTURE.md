@@ -277,7 +277,7 @@ Responsibilities:
   - Green = OPS
   - White cells in worksheet 1 with a ward value = Ward
   - Other cells = ignored for Ward allocation
-- Ignore white cells with no ward value (a two-digit ward number such as `45A`, `58 ISO`, `63(12-14)` or `68ICU`, matched anywhere in the cell text). Remove `{` and `}` characters first; the text inside is classified as ward or non-ward like any other value, and the Ward label keeps the braces. Each remaining white cell gives the person in column A of that row Ward availability and a Ward date/location entry. Assessment candidates are restricted to column A of the GLF progress worksheet and are excluded from assessor candidates.
+- Ignore white cells with no ward value (a two-digit ward number such as `45A`, `58 ISO`, `63(12-14)` or `68ICU`, matched anywhere in the cell text). Remove `{` and `}` characters first; the text inside is classified as ward or non-ward like any other value, and the Ward label keeps the braces. Each remaining white cell gives the person in column A of that row a Ward date/location entry (an assessee location only); it never creates assessor availability, which comes only from yellow `GLF` / `/GLF` cells. Assessment candidates are restricted to column A of the GLF progress worksheet and are excluded from assessor candidates.
 - Preserve the white Ward cell's own text as the ward location label for Ward preview output.
 - Preserve the OPS shift label from green OPS cells in the first worksheet for OPS preview output.
 - Collect all detected assessors with GLF or Ward availability and preserve availability grouped by date for frontend reporting.
@@ -345,6 +345,7 @@ Responsibilities:
 - Save the updated workbook for download.
 - Create a separate new-allocation workbook from allocated preview records.
 - Use the preview columns `Date`, `Assessee`, `Header`, `Assessment`, `Location`, `Assessor`, `GLF Type`, `Status`, `Reason`, and `Cell`.
+- For Allocated records, `allocation_service._add_unused_assessor_reasons` appends the rostered GLF assessors with no allocation on that date (GLF assessees excluded) to the Reason, with a grouping note when `minimize_assessors` is on, or "Only GLF assessor rostered on this date." when just one is rostered.
 - Populate `GLF Type` with `Full day GLF` or `Half day GLF`.
 
 ---
@@ -537,7 +538,7 @@ For each assessment need from the GLF workbook:
    - Dispensing = OPS only
    - Med Recon = Ward only
    - MiniCeX = Ward only
-7. Find available assessors with GLF availability on same date. For Ward allocation, use only white cells with a ward number (braces removed before checking).
+7. Find available assessors with GLF availability on same date. Ward assessors need a yellow GLF cell like OPS assessors; white Ward cells with a ward number (braces removed before checking) only supply the assessee's Ward location.
 8. Exclude every person listed in column A of the GLF progress worksheet from assessor candidates, including shortened roster-name variants.
 9. Filter assessors by location compatibility.
 10. Filter assessors by capacity:

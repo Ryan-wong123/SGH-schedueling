@@ -130,3 +130,41 @@ def test_disabled_assessment_types_are_skipped_not_allocated() -> None:
     assert records[0].status == "Allocated"
     assert records[1].status == "Skipped - Not Applicable"
     assert "settings" in records[1].reason
+
+
+def _unused_roster(names):
+    entries = [RosterEntry(f"P{i}", "15/04/26", "Ward") for i in range(1, 3)]
+    return roster_for(entries, {"15/04/26": names})
+
+
+def test_reason_names_rostered_assessors_who_were_not_allocated() -> None:
+    needs = [make_need("P1", "MiniCeX", "B2")]
+    roster = _unused_roster(["Ann Lee", "Bob Tan", "Cy Ng"])
+    records = allocate_assessments(needs, roster)
+    assert records[0].status == "Allocated"
+    unused = [n for n in ["Ann Lee", "Bob Tan", "Cy Ng"] if n != records[0].assigned_assessor]
+    for name in unused:
+        assert name in records[0].reason
+    assert records[0].assigned_assessor not in records[0].reason
+    assert "grouped onto fewer assessors" in records[0].reason
+
+
+def test_reason_omits_grouping_note_when_minimizing_is_off() -> None:
+    needs = [make_need("P1", "MiniCeX", "B2")]
+    roster = _unused_roster(["Ann Lee", "Bob Tan"])
+    records = allocate_assessments(needs, roster, SchedulerSettings(minimize_assessors=False))
+    assert "were not allocated" in records[0].reason
+    assert "grouped" not in records[0].reason
+
+
+def test_reason_has_no_note_when_every_assessor_was_used() -> None:
+    needs = [make_need("P1", "MiniCeX", "B2")]
+    records = allocate_assessments(needs, _unused_roster(["Ann Lee"]))
+    assert "not allocated" not in records[0].reason
+    assert "Only GLF assessor rostered on this date." in records[0].reason
+
+
+def test_reason_ignores_glf_assessees_as_unused_assessors() -> None:
+    needs = [make_need("P1", "MiniCeX", "B2"), make_need("P2", "Rx Check", "C3")]
+    records = allocate_assessments(needs, _unused_roster(["Ann Lee", "P2"]))
+    assert "P2" not in records[0].reason

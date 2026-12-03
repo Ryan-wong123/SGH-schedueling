@@ -50,25 +50,23 @@ def build_roster_workbook() -> Workbook:
     return wb
 
 
-def test_roster_parser_uses_first_sheet_white_ward_cells_for_assessors_and_assessee_locations() -> None:
+def test_roster_parser_uses_white_ward_cells_for_assessee_locations_and_glf_cells_for_assessors() -> None:
     roster = parse_roster(build_roster_workbook())
+    # Only yellow GLF cells make an assessor; Amanda Chua's white Ward cells do not.
     assert roster.available_assessors_by_date == {
-        "15/04/26": ["Amanda Chua", "Genevieve Subur"],
+        "15/04/26": ["Genevieve Subur"],
         "16/04/26": ["Khoo Sher Ri"],
-        "17/04/26": ["Amanda Chua"],
     }
-    assert roster.all_assessors == ["Amanda Chua", "Genevieve Subur", "Khoo Sher Ri"]
+    assert roster.all_assessors == ["Genevieve Subur", "Khoo Sher Ri"]
     assert roster.assessor_availability_type_by_date == {
-        "15/04/26": {"genevieve subur": "Full day GLF", "amanda chua": "Full day GLF"},
+        "15/04/26": {"genevieve subur": "Full day GLF"},
         "16/04/26": {"khoo sher ri": "Half day GLF"},
-        "17/04/26": {"amanda chua": "Full day GLF"},
     }
     assert roster.available_assessors_by_date_location == {
-        "15/04/26": {"OPS": ["Genevieve Subur"], "Ward": ["Amanda Chua", "Genevieve Subur"]},
+        "15/04/26": {"OPS": ["Genevieve Subur"], "Ward": ["Genevieve Subur"]},
         "16/04/26": {"OPS": ["Khoo Sher Ri"], "Ward": ["Khoo Sher Ri"]},
-        "17/04/26": {"Ward": ["Amanda Chua"]},
     }
-    assert roster.ward_assessors_by_source_cell == {"B6": ["Amanda Chua"], "D6": ["Amanda Chua"]}
+    assert "Amanda Chua" not in roster.all_assessors
     entries = find_roster_entries(roster, "Amanda Chua Jing Yi")
     assert sorted((entry.date, entry.location) for entry in entries) == [
         ("15/04/26", "Ward"),
@@ -96,15 +94,14 @@ def test_braces_are_removed_and_inner_text_is_classified_normally() -> None:
 
     entries = find_roster_entries(roster, "Lim Rou Wei")
     assert [(entry.source_cell, entry.ward_location) for entry in entries] == [("B9", "{45A}")]
-    assert "C9" not in roster.ward_assessors_by_source_cell
+    assert "Lim Rou Wei" not in roster.all_assessors
 
 
 def test_white_cells_with_only_non_ward_values_are_excluded() -> None:
     roster = parse_roster(build_roster_workbook())
     assert find_roster_entries(roster, "Khoo Sher Ri") == []
     assert find_roster_entries(roster, "Fiona Yeo") == []
-    assert "D7" not in roster.ward_assessors_by_source_cell
-    assert "C8" not in roster.ward_assessors_by_source_cell
+    assert "Fiona Yeo" not in roster.all_assessors
 
 
 @pytest.mark.parametrize(
@@ -183,3 +180,19 @@ def test_glf_availability_type_reads_full_and_half_day_markers(value: str, expec
 def test_roster_parser_lists_every_column_a_name() -> None:
     roster = parse_roster(build_roster_workbook())
     assert roster.roster_names == ["Genevieve Subur", "Amanda Chua", "Khoo Sher Ri", "Fiona Yeo"]
+
+
+def test_white_ward_cell_without_glf_never_makes_an_assessor() -> None:
+    wb = build_roster_workbook()
+    ws = wb.worksheets[0]
+    # Same date as Genevieve's GLF cell: a white Ward cell must not add a second assessor.
+    ws["A9"] = "Durga Ananthan"
+    ws["B9"] = "46B2"
+    ws["B9"].fill = WHITE
+    roster = parse_roster(wb)
+
+    assert roster.available_assessors_by_date["15/04/26"] == ["Genevieve Subur"]
+    assert roster.available_assessors_by_date_location["15/04/26"]["Ward"] == ["Genevieve Subur"]
+    # The white cell still records where she works, as an assessee location.
+    entries = find_roster_entries(roster, "Durga Ananthan")
+    assert [(entry.date, entry.location, entry.ward_location) for entry in entries] == [("15/04/26", "Ward", "46B2")]

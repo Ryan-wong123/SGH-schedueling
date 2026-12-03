@@ -107,7 +107,7 @@ For Ward allocation, the system must use the white cells of the first worksheet:
 - Only white-filled cells are used.
 - Braces `{...}` are ignored: the `{` and `}` characters are removed and the text inside is classified as ward or non-ward like any other value (e.g. `{45A}` is used as `Ward ({45A})`, `67A / {CICU}` is used as `Ward (67A {CICU})`, `{CICU}` alone is excluded). The braces are removed only for this check; the Ward label keeps them.
 - White cells must contain a ward value to be used. A ward value is a two-digit ward number, usually followed by a letter, suffix or bracketed bed range (e.g. `11B`, `45A`, `58 ISO`, `63(12-14)`, `68ICU`), found anywhere in the cell text regardless of separators. Cells with only non-ward values (e.g. `Admin`, `MICU`, `CTS`, `DI`, `IPAS/IDD`, `SGH@Home Command Centre`, `WR - IM`, `Clinic-1`, `NICU-1 / NICU-2 / CCU`) are ignored. Cells mixing ward and non-ward values (e.g. `45A / MICA`) are used.
-- A used white cell creates a Ward availability and a Ward date/location entry for the person in column A of that row. Only people listed in column A of the second GLF workbook worksheet are assessment candidates; a roster name matching any of those GLF assessees is never eligible as an assessor.
+- A used white cell creates a Ward date/location entry for the person in column A of that row. It does not make that person an assessor: assessors for both Ward and OPS must have a yellow `GLF` or `/GLF` cell on that date. Only people listed in column A of the second GLF workbook worksheet are assessment candidates; a roster name matching any of those GLF assessees is never eligible as an assessor.
 - The ward location label is the white cell's own text and should be preserved for preview output.
 - OPS shift labels are taken from green OPS cells in the first worksheet and should be preserved for preview output.
 - `floater` / `*floater*` text is a roster placeholder and must not be treated as an assessor or assessee.
@@ -334,7 +334,7 @@ Rules:
 
 ## 6. Assessment Capacity Rules
 
-Each assessor can only be assigned a maximum of 4 assessments per day on a Full day GLF (`GLF`), and a maximum of 2 assessments per day on a Half day GLF (`/GLF` or `GLF/`). Ward assessors found from white roster cells are treated as Full day.
+Each assessor can only be assigned a maximum of 4 assessments per day on a Full day GLF (`GLF`), and a maximum of 2 assessments per day on a Half day GLF (`/GLF` or `GLF/`).
 
 Each assessor can only be assigned a maximum of 2 MiniCeX assessments per day.
 
@@ -411,7 +411,7 @@ Assessors are chosen in two steps so that each day uses as few assessors as poss
 
 **Step 1: pick each assessment's date.** Use the assessee's earliest roster day (compared as real dates) that has at least one eligible assessor. An assessor is eligible when they:
 
-1. have GLF availability (or a white Ward cell) on that date;
+1. have a yellow GLF availability cell (`GLF` or `/GLF`) on that date;
 2. are available for the assessment's location;
 3. are not the assessee and are not anyone listed in column A of the GLF progress worksheet, including shortened or reordered roster-name variants.
 
@@ -498,7 +498,7 @@ Implement the allocation logic using the following high-level algorithm.
 2. Use the same first worksheet of the roster workbook for Ward allocation.
 3. Detect assessors with yellow GLF availability in worksheet 1 (`GLF` = full day, `/GLF` or `GLF/` = half day); they are available for both Ward and OPS assessments.
 4. Detect OPS assessee date and location from green cells in worksheet 1.
-5. Detect Ward assessors from white worksheet 1 cells that contain a ward value (after removing `{` and `}`), and create Ward date/location entries for the person in column A of that row.
+5. Create Ward date/location entries from white worksheet 1 cells that contain a ward value (after removing `{` and `}`) for the person in column A of that row. These entries are assessee locations only; they do not create assessors.
 6. Remove `{` and `}` characters and classify the inner text normally; keep the braces in the Ward label.
 7. Capture the ward location label from the white Ward cell's own text.
 8. Ignore white worksheet 1 cells with no ward value, and non-white cells, for Ward allocation.
@@ -607,6 +607,7 @@ The backend API response should still return allocation records for preview in t
 - Assessor GLF Availability Type
 - Status
 - Reason if Unallocated or Skipped
+- For Allocated rows, the Reason also names any GLF assessors rostered on that date who received no allocation (GLF assessees excluded), plus a note that work was grouped onto fewer assessors when "Use the fewest assessors per day" is on; when only one GLF assessor is rostered that date, the Reason says so
 - Original GLF Cell Reference
 - Existing Allocation History
 
@@ -985,7 +986,7 @@ In the Roster Ward Allocation Workbook:
 |---|---|
 | Yellow in GLF cell on worksheet 1 | Assessor available for Ward and OPS allocation |
 | Green on worksheet 1 | OPS location |
-| White on worksheet 1 with a ward value | Ward location for assessors and assessees |
+| White on worksheet 1 with a ward value | Ward location for the assessee (never makes an assessor) |
 | Other cells on worksheet 1 | Ignore for Ward allocation |
 
 Because Excel colours may appear as RGB, indexed colours, or theme colours, implement colour detection in a tolerant way.
@@ -1194,7 +1195,7 @@ The project is complete when:
 2. User can enter the GLF workbook password.
 3. Backend can read the password-protected GLF workbook.
 4. Backend reads the first roster worksheet for OPS entries and GLF availability (Ward and OPS).
-5. Backend reads white cells with a ward value (braces removed before checking) in the first roster worksheet as Ward availability and Ward date/location entries for the row's column A person, while fully ignoring non-ward-only white cells for automatic allocation. Assessment candidates remain the names in column A of the GLF progress worksheet.
+5. Backend reads white cells with a ward value (braces removed before checking) in the first roster worksheet as Ward date/location entries (assessee locations only, not assessor availability) for the row's column A person, while fully ignoring non-ward-only white cells for automatic allocation. Assessment candidates remain the names in column A of the GLF progress worksheet.
 6. Backend reads the second worksheet of the GLF workbook for current progress.
 7. The system identifies blank assessment cells requiring allocation.
 8. The system skips black-filled cells.

@@ -109,7 +109,6 @@ def _parse_primary_roster_sheet(
     available_by_location: Dict[str, Dict[LocationType, List[str]]],
     availability_type_by_date: Dict[str, Dict[str, GlfAvailabilityType]],
     entries: Dict[str, List[RosterEntry]],
-    ward_assessors_by_source_cell: Dict[str, List[str]],
 ) -> List[str]:
     roster_names: List[str] = []
     date_row, date_columns = _find_date_columns(ws)
@@ -143,10 +142,7 @@ def _parse_primary_roster_sheet(
             if not _is_schedule_value(value):
                 continue
             if is_white_fill(cell):
-                _add_ward_cell(
-                    cell, name, date_text, available, available_by_location, availability_type_by_date, entries,
-                    ward_assessors_by_source_cell,
-                )
+                _add_ward_cell(cell, name, date_text, entries)
                 continue
             if not is_green_fill(cell):
                 continue
@@ -164,21 +160,12 @@ def _parse_primary_roster_sheet(
     return roster_names
 
 
-def _add_ward_cell(
-    cell,
-    name: str,
-    date_text: str,
-    available: Dict[str, List[str]],
-    available_by_location: Dict[str, Dict[LocationType, List[str]]],
-    availability_type_by_date: Dict[str, Dict[str, GlfAvailabilityType]],
-    entries: Dict[str, List[RosterEntry]],
-    ward_assessors_by_source_cell: Dict[str, List[str]],
-) -> None:
+def _add_ward_cell(cell, name: str, date_text: str, entries: Dict[str, List[RosterEntry]]) -> None:
+    # A white Ward cell only says where the person works that day (an assessee location).
+    # It does not make them an assessor: assessors must have a yellow GLF cell.
     text = str(cell.value)
     if not _has_ward_value(text):
         return
-    ward_assessors_by_source_cell[cell.coordinate] = [name]
-    _add_available(available, available_by_location, availability_type_by_date, date_text, "Ward", name)
     _add_entry(
         entries,
         name,
@@ -201,7 +188,6 @@ def parse_roster(workbook) -> RosterData:
     )
     availability_type_by_date: DefaultDict[str, Dict[str, GlfAvailabilityType]] = defaultdict(dict)
     entries: DefaultDict[str, List[RosterEntry]] = defaultdict(list)
-    ward_assessors_by_source_cell: Dict[str, List[str]] = {}
 
     roster_names = _parse_primary_roster_sheet(
         workbook.worksheets[0],
@@ -209,7 +195,6 @@ def parse_roster(workbook) -> RosterData:
         available_by_location,
         availability_type_by_date,
         entries,
-        ward_assessors_by_source_cell,
     )
 
     for date_text in list(available):
@@ -234,7 +219,6 @@ def parse_roster(workbook) -> RosterData:
         dict(available),
         dict(entries),
         location_availability,
-        ward_assessors_by_source_cell,
         all_assessors,
         {date_text: dict(types) for date_text, types in availability_type_by_date.items()},
         roster_names,

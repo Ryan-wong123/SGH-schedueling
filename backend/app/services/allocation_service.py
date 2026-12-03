@@ -146,6 +146,57 @@ CAPACITY_REASON = (
 )
 NO_ASSESSOR_REASON = "No eligible assessor found for this assessee, assessment, date, and location."
 REPEAT_REASON = "Repeated assessor used because no alternative eligible assessor was available."
+GROUPED_NOTE = "Assessments were grouped onto fewer assessors."
+SOLE_ASSESSOR_NOTE = "Only GLF assessor rostered on this date."
+
+
+def _unused_assessors_by_date(
+    records: List[AllocationRecord],
+    roster: RosterData,
+    glf_assessee_names: Tuple[str, ...],
+) -> Dict[str, List[str]]:
+    """Rostered GLF assessors who received no allocation on a date that has allocations.
+
+    GLF assessees are left out because they can never be chosen as assessors.
+    """
+    used: DefaultDict[str, Set[str]] = defaultdict(set)
+    for record in records:
+        if record.status == "Allocated":
+            used[record.date].add(normalize_name(record.assigned_assessor))
+    return {
+        date_text: [
+            name
+            for name in roster.available_assessors_by_date.get(date_text, [])
+            if normalize_name(name) not in used_names and not _is_glf_assessee(name, glf_assessee_names)
+        ]
+        for date_text, used_names in used.items()
+    }
+
+
+def _add_unused_assessor_reasons(
+    records: List[AllocationRecord],
+    roster: RosterData,
+    glf_assessee_names: Tuple[str, ...],
+    settings: SchedulerSettings,
+) -> None:
+    unused_by_date = _unused_assessors_by_date(records, roster, glf_assessee_names)
+    for record in records:
+        if record.status != "Allocated":
+            continue
+        unused = unused_by_date.get(record.date)
+        if not unused:
+            rostered = [
+                name
+                for name in roster.available_assessors_by_date.get(record.date, [])
+                if not _is_glf_assessee(name, glf_assessee_names)
+            ]
+            if len(rostered) == 1:
+                record.reason = f"{record.reason} {SOLE_ASSESSOR_NOTE}".strip()
+            continue
+        note = f"Other GLF assessors rostered on this date were not allocated: {', '.join(unused)}."
+        if settings.minimize_assessors:
+            note += f" {GROUPED_NOTE}"
+        record.reason = f"{record.reason} {note}".strip()
 
 
 def _eligible_assessors(
@@ -289,4 +340,6 @@ def allocate_assessments(
                 existing_allocation_history=need.existing_allocation_history,
             )
 
-    return [records[index] for index in range(len(needs))]
+    ordered = [records[index] for index in range(len(needs))]
+    _add_unused_assessor_reasons(ordered, roster, glf_assessee_names, settings)
+    return ordered

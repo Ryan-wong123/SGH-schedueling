@@ -54,7 +54,7 @@ The system must:
 2. Accept the GLF workbook password from the user.
 3. Read the password-protected GLF workbook.
 4. Use the first worksheet of the Roster Ward Allocation Workbook for OPS entries (Rx Check & Dispensing) which uses cells that are green in color.
-5. Use the first worksheet of the Roster Ward Allocation Workbook for Ward entries (miniCeX & Med Recon) which uses the cells that are in white color.
+5. Use the first worksheet of the Roster Ward Allocation Workbook for Ward entries (miniCeX & Med Recon) which uses the cells that are in white color. A white Ward cell records where a person works that day (an assessee location); it never makes that person an assessor. Assessors for Ward and OPS must have a yellow `GLF` or `/GLF` cell on that date.
    - Do not rely on separators. Values in a cell may be split by line breaks, commas, slashes or spaces, or written together with no separator at all.
    - A ward value is a two-digit ward number, usually followed by a letter, suffix or bracketed bed range (e.g. `11B`, `45A`, `58 ISO`, `58ISO`, `63(12-14)`, `68ICU`, `46B1,C`). Search the whole cell text for one, wherever it appears.
    - Everything else is a non-ward value, e.g. Admin, LTX, MICU, Burns, MICA, CTS, IPAS/IDD, MSF (2-5), DI, SGH@Home Command Centre, WR - RS, WR - IM, WR - AMW, Clinic-1, Clinic-2/RTxC, INF, HDL, MIC, NICU-1, SB, DD, /oc, vl. Single-digit numbers inside these (`NICU-1`, `Clinic-2`, `MSF (2-5)`, `MIC2`) are not ward numbers.
@@ -172,7 +172,7 @@ The system must inspect cell fill colours, not only cell values.
 - Yellow colored cells with the value "GLF" in the first worksheet identify assessors available for allocation.
 - White cells in the first worksheet are Ward cells, filtered in this order:
   1. Remove any `{` and `}` characters, then ignore white cells with no ward value (see High-Level Requirement 5).
-  2. Remaining white cells create a Ward availability and a Ward date/location entry for the person in column A of that row. Assessment candidates remain the people in column A of the second GLF workbook worksheet, and those names must not be selected as assessors.
+  2. Remaining white cells create a Ward date/location entry for the person in column A of that row. They do not create assessor availability: only yellow `GLF` / `/GLF` cells do. Assessment candidates remain the people in column A of the second GLF workbook worksheet, and those names must not be selected as assessors.
 - The Ward location label is the full text of the white Ward cell itself, keeping any `{` and `}` characters (e.g. `45A MICA`, `67A {CICU}`). Braces are removed only when checking for a ward value.
 - Ignore `floater` / `*floater*` roster placeholders.
 - Ignore non-white, non-green, non-yellow cells for allocation.
@@ -294,7 +294,7 @@ When implementing or modifying the system, add or update tests for:
 - Roster first worksheet Ward parsing from white cells
 - Braces are removed from Ward cells and the inner text is classified as ward or non-ward like any other value
 - White cells with no ward value are excluded; white cells mixing ward and non-ward values are used
-- Ward assessor selection from first worksheet white cells
+- Ward assessors must have a yellow GLF cell; a white Ward cell alone never makes an assessor
 - GLF section header extraction for preview records
 - Ward location label extraction for preview records
 - Cell colour classification

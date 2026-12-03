@@ -126,7 +126,7 @@ def test_current_run_assignments_can_repeat_for_same_assessee_when_capacity_allo
         roster,
     )
     assert [record.assigned_assessor for record in records] == ["Assessor A", "Assessor A"]
-    assert all(record.reason == "" for record in records)
+    assert all(record.reason == "Only GLF assessor rostered on this date." for record in records)
 
 
 def test_same_day_same_assessee_prefers_current_run_assessor_before_round_robin() -> None:
@@ -197,7 +197,7 @@ def test_repeat_assessor_fallback_marks_reason_when_no_alternative_exists() -> N
         roster,
     )
     assert records[0].assigned_assessor == "Assessor A"
-    assert records[0].reason == "Repeated assessor used because no alternative eligible assessor was available."
+    assert records[0].reason.startswith("Repeated assessor used because no alternative eligible assessor was available.")
 
 
 def test_ward_allocation_uses_ward_assessors_for_same_date() -> None:
@@ -228,7 +228,6 @@ def test_ward_allocation_uses_another_same_day_ward_assessor_not_the_assessee() 
         available_assessors_by_date_location={
             "15/04/26": {"Ward": ["Amanda Chua", "Fiona Yeo"]},
         },
-        ward_assessors_by_source_cell={"B3": ["Amanda Chua"]},
     )
 
     record = allocate_assessments([make_need("Amanda Chua Jing Yi", "MiniCeX")], roster)[0]
